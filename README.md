@@ -4,7 +4,7 @@ Immobilienrechner als App fürs iPhone. Kaufpreis, Miete, Nebenkosten, Finanzier
 
 Die Seite liegt unter [https://janik2107.github.io/cashflow/](https://janik2107.github.io/cashflow/). Pfade sind relativ, damit sie im Unterordner `/cashflow/` funktioniert. Zum Home-Bildschirm: in Safari Teilen, dann „Zum Home-Bildschirm“. Danach läuft sie auch offline.
 
-Version `cf-v1` steht klein oben rechts. Bei jeder Änderung `const VERSION` in `app.js` und `sw.js` gemeinsam hochzählen, sonst behält das Gerät den alten Stand im Cache.
+Version `cf-v2` steht klein oben rechts. Bei jeder Änderung `const VERSION` in `app.js` und `sw.js` gemeinsam hochzählen, sonst behält das Gerät den alten Stand im Cache.
 
 ## Bedienung
 
@@ -69,4 +69,4 @@ node tests/calc.test.js
 python3 -m http.server 8080
 ```
 
-Für den Unterpfad wie auf GitHub Pages den Ordner als `cashflow` unter einen anderen Webroot legen und `http://localhost:8080/cashflow/` öffnen. Service Worker und Manifest nutzen relative Pfade, der Cache heißt `cf-v1`.
+Für den Unterpfad wie auf GitHub Pages den Ordner als `cashflow` unter einen anderen Webroot legen und `http://localhost:8080/cashflow/` öffnen. Service Worker und Manifest nutzen relative Pfade, der Cache heißt `cf-v2`.
