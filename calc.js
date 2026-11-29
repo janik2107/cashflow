@@ -52,6 +52,8 @@
       landShare: 8,
       yearBuilt: 1990,
       degressiveAfa: false,
+      afaRateFollowsYear: true,
+      afaRatePercent: 2,
       equity: 17000,
       equityFollowsCosts: true,
       interestRate: 4,
@@ -235,13 +237,18 @@
     if (inputs.degressiveAfa && !allowDegressive) {
       warnings.push('Degressive AfA von 5 % gibt es nur für Neubauten mit Baujahr 2023 bis 2029. Es gilt der lineare Satz.');
     }
+    const afaRateFollowsYear = inputs.afaRateFollowsYear !== false;
+    const suggestedAfaPercent = linear.rate * 100;
+    const linearAfaPercent = afaRateFollowsYear
+      ? suggestedAfaPercent
+      : clamp(num(inputs.afaRatePercent), 0, 100);
 
     let afaBase = cents((realEstate + acquisitionCosts) * buildingShare);
     const buildingBaseBeforeRenovation = afaBase;
     if (renovationMode === 'capitalize' && renovation > 0) {
       afaBase = cents(afaBase + renovation);
     }
-    const afaRate = useDegressive ? 0.05 : linear.rate;
+    const afaRate = useDegressive ? 0.05 : linearAfaPercent / 100;
     const afaBuildingYear = cents(afaBase * afaRate);
     const afaKitchenYear = cents(kitchenPrice / 10);
     const afaYear = cents(afaBuildingYear + afaKitchenYear);
@@ -277,6 +284,10 @@
     const deductibleAnnual = operatingAnnual + renovationDeduction;
     const taxableProfitYear = rentAnnual - interestYear - afaBuildingYear - afaKitchenYear - deductibleAnnual;
     const taxYear = taxableProfitYear * taxRate;
+    const profitBeforeTaxYear = taxableProfitYear;
+    const profitBeforeTaxMonthly = profitBeforeTaxYear / 12;
+    const profitAfterTaxYear = profitBeforeTaxYear - taxYear;
+    const profitAfterTaxMonthly = profitAfterTaxYear / 12;
 
     const runningDeductible = operatingAnnual;
     const runningProfit = rentAnnual - interestYear - afaBuildingYear - afaKitchenYear - runningDeductible;
@@ -338,6 +349,9 @@
       yearBuilt: yearBuilt,
       afaLinearRate: linear.rate,
       afaLinearLabel: linear.label,
+      afaRateFollowsYear: afaRateFollowsYear,
+      suggestedAfaPercent: suggestedAfaPercent,
+      linearAfaPercent: linearAfaPercent,
       degressiveAllowed: allowDegressive,
       useDegressive: useDegressive,
       afaRate: afaRate,
@@ -361,6 +375,10 @@
       deductibleAnnual: deductibleAnnual,
       taxableProfitYear: taxableProfitYear,
       taxYear: taxYear,
+      profitBeforeTaxYear: profitBeforeTaxYear,
+      profitBeforeTaxMonthly: profitBeforeTaxMonthly,
+      profitAfterTaxYear: profitAfterTaxYear,
+      profitAfterTaxMonthly: profitAfterTaxMonthly,
       runningTax: runningTax,
       renovationTaxShield: renovationTaxShield,
       cfGrossMonthly: cfGrossMonthly,

@@ -1,5 +1,5 @@
 /* VERSION bei jeder Änderung gemeinsam mit sw.js hochzählen. */
-const VERSION = 'cf-v2';
+const VERSION = 'cf-v3';
 
 (function () {
   'use strict';
@@ -18,7 +18,8 @@ const VERSION = 'cf-v2';
     { key: 'coldRent', title: 'Wie hoch ist die Kaltmiete im Monat?', text: 'Nur die Miete, ohne Heiz- und Betriebskosten. Eine Garage kommt später extra dazu.' },
     { key: 'area', title: 'Wie groß ist die Wohnfläche?', text: 'Daraus schätzen wir die Instandhaltung, solange du keinen festen Betrag pro Monat setzt.' },
     { key: 'objectType', title: 'Was für ein Objekt ist es?', text: 'Der Grundstücksanteil lässt sich nicht abschreiben. Der Vorschlag hängt von der Objektart ab.' },
-    { key: 'yearBuilt', title: 'Aus welchem Baujahr stammt es?', text: 'Vor 1925 sind es 2,5 % AfA, von 1925 bis 2022 sind es 2 %, ab 2023 sind es 3 %.' },
+    { key: 'yearBuilt', title: 'Aus welchem Baujahr stammt es?', text: 'Vor 1925 sind es 2,5 % AfA, von 1925 bis 2022 sind es 2 %, ab 2023 sind es 3 %. Im nächsten Schritt kannst du den Satz ändern.' },
+    { key: 'afa', title: 'Welchen AfA-Satz soll die Rechnung nutzen?', text: 'Das Baujahr schlägt einen Satz vor. Du kannst ihn überschreiben, zum Beispiel 4 % nach einem Gutachten für eine kürzere Nutzungsdauer.' },
     { key: 'equity', title: 'Wie viel Eigenkapital bringst du mit?', text: 'Standard sind genau die Kaufnebenkosten. Dann entspricht das Darlehen dem Kaufpreis.' },
     { key: 'interestRate', title: 'Welchen Sollzins bietet die Bank?', text: 'Der Nominalzins pro Jahr aus dem Angebot, nicht der Effektivzins.' },
     { key: 'initialRepayment', title: 'Wie hoch ist die anfängliche Tilgung?', text: 'Üblich sind etwa 2 % im Jahr. Zusammen mit dem Zins ergibt das die monatliche Rate.' },
@@ -181,6 +182,9 @@ const VERSION = 'cf-v2';
       if (name === 'equityFollowsCosts') {
         inputs.equityFollowsCosts = el.checked;
         if (!el.checked && lastResult) inputs.equity = lastResult.equity;
+      } else if (name === 'afaRateFollowsYear') {
+        inputs.afaRateFollowsYear = el.checked;
+        if (lastResult) inputs.afaRatePercent = lastResult.suggestedAfaPercent;
       } else {
         inputs[name] = el.checked;
       }
@@ -192,6 +196,9 @@ const VERSION = 'cf-v2';
       setObjectType(el.value);
     } else if (name === 'renovationMode' || name === 'maintenanceMode') {
       inputs[name] = el.value;
+    } else if (name === 'afaRatePercent') {
+      inputs.afaRateFollowsYear = false;
+      inputs.afaRatePercent = calc.parseNumber(el.value);
     } else {
       inputs[name] = calc.parseNumber(el.value);
     }
@@ -207,8 +214,11 @@ const VERSION = 'cf-v2';
 
   function cellInput(name, label, mode, suffix) {
     const inputs = activeObject().inputs;
-    const disabled = name === 'equity' && inputs.equityFollowsCosts ? ' disabled' : '';
-    const shown = formatField(name, Number(inputs[name]));
+    const lockedAfa = name === 'afaRatePercent' && inputs.afaRateFollowsYear !== false;
+    const disabled = (name === 'equity' && inputs.equityFollowsCosts) || lockedAfa ? ' disabled' : '';
+    let shownNumber = Number(inputs[name]);
+    if (lockedAfa) shownNumber = calc.afaLinear(inputs.yearBuilt).rate * 100;
+    const shown = formatField(name, shownNumber);
     const unit = suffix === undefined ? '€' : suffix;
     const unitHtml = unit ? `<span class="unit">${escapeHtml(unit)}</span>` : '';
     return `<label class="cell"><span class="cell-label">${escapeHtml(label)}</span><span class="cell-trailing"><input data-field="${name}" inputmode="${mode || 'decimal'}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" value="${escapeHtml(shown)}"${disabled}>${unitHtml}</span></label>`;
@@ -216,6 +226,15 @@ const VERSION = 'cf-v2';
 
   function cellPercent(name, label) {
     return cellInput(name, label, 'decimal', '%');
+  }
+
+  function afaCells() {
+    const inputs = activeObject().inputs;
+    const on = inputs.afaRateFollowsYear !== false;
+    const preview = calc.calculate(inputs);
+    const degOff = preview.degressiveAllowed ? '' : ' disabled';
+    const degOn = inputs.degressiveAfa ? ' checked' : '';
+    return `<label class="cell switch-cell"><span class="cell-label">Satz aus dem Baujahr</span><input type="checkbox" data-field="afaRateFollowsYear"${on ? ' checked' : ''}></label>${cellPercent('afaRatePercent', 'AfA-Satz')}<label class="cell switch-cell"><span class="cell-label">Degressiv 5 % im ersten Jahr</span><input type="checkbox" data-field="degressiveAfa"${degOn}${degOff}></label>`;
   }
 
   function stateCell() {
@@ -275,6 +294,7 @@ const VERSION = 'cf-v2';
     if (key === 'area') return `<div class="group">${cellInput('area', 'Wohnfläche', 'decimal', 'm²')}</div>`;
     if (key === 'objectType') return `<div class="group">${typeSegment()}</div>`;
     if (key === 'yearBuilt') return `<div class="group">${cellInput('yearBuilt', 'Baujahr', 'numeric', '')}</div>`;
+    if (key === 'afa') return `<div class="group">${afaCells()}</div>`;
     if (key === 'equity') return `<div class="group">${equityCells()}</div>`;
     if (key === 'interestRate') return `<div class="group">${cellPercent('interestRate', 'Sollzins')}</div>`;
     if (key === 'initialRepayment') return `<div class="group">${cellPercent('initialRepayment', 'Tilgung')}</div>`;
@@ -302,8 +322,6 @@ const VERSION = 'cf-v2';
 
   function formHTML() {
     const inputs = activeObject().inputs;
-    const degOff = calc.calculate(inputs).degressiveAllowed ? '' : ' disabled';
-    const degOn = inputs.degressiveAfa ? ' checked' : '';
     return `
       <h2 class="section-label">Eckdaten</h2>
       <div class="group">
@@ -330,10 +348,10 @@ const VERSION = 'cf-v2';
         ${cellInput('area', 'Wohnfläche', 'decimal', 'm²')}
         ${cellPercent('landShare', 'Grundstücksanteil')}
         ${cellInput('yearBuilt', 'Baujahr', 'numeric', '')}
-        <label class="cell switch-cell"><span class="cell-label">Degressive AfA 5 %</span><input type="checkbox" data-field="degressiveAfa"${degOn}${degOff}></label>
+        ${afaCells()}
       </div>
       <p class="section-foot" data-out="afaLine"></p>
-      <p class="section-foot">Vorschlag Grundstück: ETW 8 %, MFH 18 %, EFH 28 %, DHH 20 %, RHH 15 %. Degressiv nur für Neubau mit Baujahr 2023 bis 2029. Gezeigt wird das erste Jahr.</p>
+      <p class="section-foot">Vorschlag Grundstück: ETW 8 %, MFH 18 %, EFH 28 %, DHH 20 %, RHH 15 %. Der AfA-Satz kommt aus dem Baujahr, bis du ihn selbst änderst. Degressiv 5 % gibt es nur für Neubau 2023 bis 2029 und ersetzt den linearen Satz nur im ersten Jahr. Dein linearer Satz bleibt gespeichert.</p>
 
       <h2 class="section-label">Finanzierung</h2>
       <div class="group">
@@ -412,7 +430,29 @@ const VERSION = 'cf-v2';
       <article class="metric"><span>Mietrendite netto</span><b>${formatPercent(result.netYield)}</b></article>
       <article class="metric"><span>Kaufpreisfaktor</span><b>${formatFactor(result.priceFactor)}</b></article>
       <article class="metric"><span>Eigenkapitalrendite</span><b class="${moneyClass(result.equityYield)}">${formatPercent(result.equityYield)}</b></article>
-    </div>`;
+    </div>
+    ${profitCard(result)}`;
+  }
+
+  function profitCard(result) {
+    const refund = result.taxYear < -0.004;
+    const taxLabel = refund ? 'Steuererstattung' : 'Steuer';
+    const taxMonthly = -result.taxYear / 12;
+    const taxYearly = -result.taxYear;
+    return `<section class="hero">
+      <p class="hero-kicker">Gewinn nach Steuern</p>
+      <p class="hero-value ${moneyClass(result.profitAfterTaxMonthly)}">${formatEuro(result.profitAfterTaxMonthly)}</p>
+      <p class="hero-sub">im Monat · ${formatEuro(result.profitAfterTaxYear)} im Jahr</p>
+    </section>
+    <div class="group table-scroll"><table>
+      <thead><tr><th></th><th>Monat</th><th>Jahr</th></tr></thead>
+      <tbody>
+        <tr><th>Gewinn vor Steuern</th><td class="${moneyClass(result.profitBeforeTaxMonthly)}">${formatEuro(result.profitBeforeTaxMonthly)}</td><td class="${moneyClass(result.profitBeforeTaxYear)}">${formatEuro(result.profitBeforeTaxYear)}</td></tr>
+        <tr><th>${taxLabel}</th><td class="${moneyClass(taxMonthly)}">${formatEuro(taxMonthly)}</td><td class="${moneyClass(taxYearly)}">${formatEuro(taxYearly)}</td></tr>
+        <tr class="result"><th>Gewinn nach Steuern</th><td class="${moneyClass(result.profitAfterTaxMonthly)}">${formatEuro(result.profitAfterTaxMonthly)}</td><td class="${moneyClass(result.profitAfterTaxYear)}">${formatEuro(result.profitAfterTaxYear)}</td></tr>
+      </tbody>
+    </table></div>
+    <p class="section-foot">Gewinn vor Steuern ist Miete minus Zinsen, AfA und abzugsfähige Kosten. Die Steuer ist davon dein Grenzsteuersatz; bei einem Verlust steht die Erstattung als Plus. Gewinn nach Steuern ist das, was danach übrig bleibt. Die Tilgung zählt hier nicht mit, sie baut Vermögen auf. Der Cashflow netto ist das Geld auf dem Konto: dort geht die ganze Kreditrate ab, dazu die Rücklagen.</p>`;
   }
 
   function row(label, monthly, annual, kind) {
@@ -478,11 +518,13 @@ const VERSION = 'cf-v2';
           <tr><th>− AfA Gebäude</th><td>${formatEuro(result.afaBuildingYear)}</td></tr>
           <tr><th>− AfA Küche</th><td>${formatEuro(result.afaKitchenYear)}</td></tr>
           <tr><th>− Abzugsfähige Kosten</th><td>${formatEuro(result.deductibleAnnual)}</td></tr>
-          <tr class="result"><th>= Gewinn</th><td class="${moneyClass(result.taxableProfitYear)}">${formatEuro(result.taxableProfitYear)}</td></tr>
-          <tr class="result"><th>${result.taxYear >= 0 ? 'Steuer' : 'Steuerersparnis'}</th><td>${formatEuro(Math.abs(result.taxYear))}</td></tr>
+          <tr class="result"><th>= Gewinn vor Steuern</th><td class="${moneyClass(result.taxableProfitYear)}">${formatEuro(result.taxableProfitYear)}</td></tr>
+          <tr><th>${result.taxYear >= 0 ? '− Steuer' : '+ Steuererstattung'}</th><td class="${moneyClass(-result.taxYear)}">${formatEuro(Math.abs(result.taxYear))}</td></tr>
+          <tr class="result"><th>= Gewinn nach Steuern</th><td class="${moneyClass(result.profitAfterTaxYear)}">${formatEuro(result.profitAfterTaxYear)}</td></tr>
+          <tr><th>davon im Monat</th><td class="${moneyClass(result.profitAfterTaxMonthly)}">${formatEuro(result.profitAfterTaxMonthly)}</td></tr>
         </tbody>
       </table></div>
-      <p class="section-foot">AfA-Basis ${formatEuro(result.afaBase)} · Satz ${(result.afaRate * 100).toLocaleString('de-DE', { maximumFractionDigits: 1 })} % · ${escapeHtml(result.useDegressive ? 'degressiv, erstes Jahr' : result.afaLinearLabel)}. Rücklagen und Tilgung sind keine Werbungskosten.</p>
+      <p class="section-foot">AfA-Basis ${formatEuro(result.afaBase)} · ${escapeHtml(result.useDegressive ? '5 % degressiv im ersten Jahr' : formatInput(result.linearAfaPercent) + ' % linear' + (result.afaRateFollowsYear ? '' : ', eigener Satz'))}. Rücklagen und Tilgung sind keine Werbungskosten.</p>
 
       <h2 class="section-label">Kauf und Darlehen</h2>
       <div class="group table-scroll"><table><tbody>
@@ -524,7 +566,13 @@ const VERSION = 'cf-v2';
       const label = calc.OBJECT_TYPES[result.inputs.objectType] ? calc.OBJECT_TYPES[result.inputs.objectType].label : '';
       return `${label}. Grundstücksanteil ${formatInput(result.landShare)} %, AfA-Basis ${formatEuro(result.afaBase)}.`;
     }
-    if (step.key === 'yearBuilt') return `AfA: ${result.afaLinearLabel}.`;
+    if (step.key === 'yearBuilt') return `AfA-Vorschlag: ${result.afaLinearLabel}.`;
+    if (step.key === 'afa') {
+      const used = result.useDegressive
+        ? `Im ersten Jahr gelten 5 % degressiv. Dein linearer Satz ${formatInput(result.linearAfaPercent)} % bleibt gespeichert.`
+        : `Verwendet werden ${formatInput(result.linearAfaPercent)} % linear.`;
+      return `Vorschlag nach Baujahr: ${formatInput(result.suggestedAfaPercent)} %. ${used}`;
+    }
     if (step.key === 'equity') return `Darlehen ${formatEuro(result.loan)}. Rate ${formatEuro(result.monthlyPayment)} im Monat.`;
     if (step.key === 'interestRate' || step.key === 'initialRepayment') {
       return `Kreditrate ${formatEuro(result.monthlyPayment)} im Monat. Im ersten Monat ${formatEuro(result.interestFirstMonth)} Zins und ${formatEuro(result.principalFirstMonth)} Tilgung.`;
@@ -595,6 +643,9 @@ const VERSION = 'cf-v2';
     setControl('transferTaxRate', formatInput(inputs.transferTaxRate));
     setControl('landShare', formatInput(inputs.landShare));
     setControl('maintenancePerSqmYear', formatInput(inputs.maintenancePerSqmYear));
+    setControl('afaRatePercent', formatInput(result.afaRateFollowsYear ? result.suggestedAfaPercent : result.linearAfaPercent), result.afaRateFollowsYear);
+    const followAfa = document.querySelector('[data-field="afaRateFollowsYear"]');
+    if (followAfa && document.activeElement !== followAfa) followAfa.checked = !!inputs.afaRateFollowsYear;
     const follow = document.querySelector('[data-field="equityFollowsCosts"]');
     if (follow && document.activeElement !== follow) follow.checked = !!inputs.equityFollowsCosts;
     const deg = document.querySelector('[data-field="degressiveAfa"]');
@@ -618,7 +669,13 @@ const VERSION = 'cf-v2';
       stepHint: () => stepHint(result),
       costLine: () => `Jahresmiete ${formatEuro(result.coldRent * 12)}.`,
       sideCostLine: () => `Nebenkosten ${formatEuro(result.acquisitionCosts)}. Gesamtkosten mit Küche und Renovierung ${formatEuro(result.totalCost)}.`,
-      afaLine: () => `AfA-Basis ${formatEuro(result.afaBase)}. Im ersten Jahr ${formatEuro(result.afaYear)} (${result.useDegressive ? '5 % degressiv' : result.afaLinearLabel}).`,
+      afaLine: () => {
+        const suggest = `Vorschlag nach Baujahr: ${formatInput(result.suggestedAfaPercent)} %.`;
+        const used = result.useDegressive
+          ? `Im ersten Jahr gelten 5 % degressiv. Dein linearer Satz ${formatInput(result.linearAfaPercent)} % bleibt gespeichert.`
+          : `Verwendet: ${formatInput(result.linearAfaPercent)} % linear, das sind ${formatEuro(result.afaBuildingYear)} AfA im Jahr.`;
+        return `${suggest} ${used}`;
+      },
       financeLine: () => `Darlehen ${formatEuro(result.loan)}. Rate ${formatEuro(result.monthlyPayment)} im Monat. Restschuld nach ${formatInput(result.fixedYears)} Jahren ${formatEuro(result.remainingDebt)}.`,
       hero: () => heroHTML(result),
       details: () => detailsHTML(result),

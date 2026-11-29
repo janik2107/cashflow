@@ -73,6 +73,52 @@ const oldFlag = calc.calculate(Object.assign(calc.defaultInputs(), { yearBuilt: 
 assert.strictEqual(oldFlag.afaRate, 0.02);
 assert.ok(oldFlag.warnings.some((w) => w.indexOf('Degressive') !== -1));
 
+/* Eigener AfA-Satz bleibt bei späterer Baujahränderung stehen. */
+const customAfa = calc.calculate(Object.assign(calc.defaultInputs(), {
+  afaRateFollowsYear: false,
+  afaRatePercent: 4,
+}));
+assert.strictEqual(customAfa.afaRate, 0.04);
+assert.ok(customAfa.afaBuildingYear > base.afaBuildingYear);
+assert.ok(customAfa.taxableProfitYear < base.taxableProfitYear);
+const customAfterYearChange = calc.calculate(Object.assign(calc.defaultInputs(), {
+  afaRateFollowsYear: false,
+  afaRatePercent: 4,
+  yearBuilt: 2024,
+}));
+assert.strictEqual(customAfterYearChange.afaRate, 0.04);
+assert.strictEqual(customAfterYearChange.suggestedAfaPercent, 3);
+const backToSuggestion = calc.calculate(Object.assign(calc.defaultInputs(), {
+  afaRateFollowsYear: true,
+  afaRatePercent: 4,
+  yearBuilt: 2024,
+}));
+assert.strictEqual(backToSuggestion.afaRate, 0.03);
+const customAndDegressive = calc.calculate(Object.assign(calc.defaultInputs(), {
+  yearBuilt: 2024,
+  afaRateFollowsYear: false,
+  afaRatePercent: 4,
+  degressiveAfa: true,
+}));
+assert.strictEqual(customAndDegressive.afaRate, 0.05);
+assert.strictEqual(customAndDegressive.linearAfaPercent, 4);
+const legacyYear = calc.calculate({ yearBuilt: 1924, purchasePrice: 200000, coldRent: 1300 });
+assert.strictEqual(legacyYear.afaRate, 0.025);
+assert.strictEqual(legacyYear.afaRateFollowsYear, true);
+
+/* Gewinn nach Steuern: Vorsteuergewinn minus Steuer, ohne Tilgung. */
+approx(base.profitBeforeTaxYear, base.taxableProfitYear, 0.001, 'before tax is taxable profit');
+approx(base.profitAfterTaxYear, base.taxableProfitYear - base.taxYear, 0.001, 'after tax');
+approx(base.profitAfterTaxMonthly * 12, base.profitAfterTaxYear, 0.001, 'after tax month');
+approx(base.profitBeforeTaxMonthly * 12, base.profitBeforeTaxYear, 0.001, 'before tax month');
+assert.ok(Math.abs(base.profitAfterTaxYear - base.cfNetAnnual) > 100);
+assert.ok(base.profitAfterTaxYear > 0);
+const loss = calc.calculate(Object.assign(calc.defaultInputs(), { coldRent: 100 }));
+assert.ok(loss.taxableProfitYear < 0);
+assert.ok(loss.taxYear < 0);
+approx(loss.profitAfterTaxYear, loss.taxableProfitYear - loss.taxYear, 0.01, 'loss after refund');
+assert.ok(loss.profitAfterTaxYear > loss.taxableProfitYear);
+
 /* Küche: 10 Jahre AfA, nicht in der Grunderwerbsteuer. */
 const kitchen = calc.calculate(Object.assign(calc.defaultInputs(), { kitchenPrice: 10000 }));
 assert.strictEqual(kitchen.transferTax, base.transferTax);
@@ -178,8 +224,8 @@ const root = path.join(__dirname, '..');
 const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
 const swJs = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-assert.match(appJs, /const VERSION = 'cf-v2'/);
-assert.match(swJs, /const VERSION = 'cf-v2'/);
+assert.match(appJs, /const VERSION = 'cf-v3'/);
+assert.match(swJs, /const VERSION = 'cf-v3'/);
 assert.doesNotMatch(html, /(?:src|href)=["']\//);
 assert.match(html, /maximum-scale=1/);
 assert.match(html, /user-scalable=no/);
