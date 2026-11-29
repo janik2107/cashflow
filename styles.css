@@ -78,7 +78,7 @@ button { -webkit-tap-highlight-color: transparent; }
   height: 44px;
   width: 100%;
   display: grid;
-  grid-template-columns: 64px 1fr 64px;
+  grid-template-columns: 108px 1fr 96px;
   align-items: center;
   padding: 0 8px;
 }
@@ -103,19 +103,28 @@ button { -webkit-tap-highlight-color: transparent; }
   font-variant-numeric: tabular-nums;
   font-weight: 500;
 }
-.nav-create {
+.nav-create, .nav-text {
   display: none;
-  width: 44px;
-  height: 44px;
   border: 0;
   background: transparent;
   color: var(--blue);
+  padding: 0;
+}
+.nav-create {
+  width: 44px;
+  height: 44px;
   font-size: 32px;
   font-weight: 300;
   line-height: 1;
-  padding: 0;
 }
-[data-tab="objekte"] .nav-create { display: block; }
+.nav-text {
+  min-height: 44px;
+  font-size: 17px;
+  font-weight: 400;
+}
+[data-tab="objekte"] .nav-create,
+[data-tab="objekte"] .nav-text { display: block; }
+.nav-side { gap: 2px; }
 
 #scroll {
   position: absolute;
@@ -143,6 +152,17 @@ button { -webkit-tap-highlight-color: transparent; }
   font-size: 15px;
 }
 .large-sub:empty { display: none; }
+button.object-jump {
+  border: 0;
+  background: transparent;
+  color: var(--blue);
+  font-weight: 600;
+  text-align: left;
+  padding: 0;
+  min-height: 28px;
+}
+button.object-jump::after { content: " ›"; }
+button.object-jump:empty { display: none; }
 
 .segment {
   display: flex;
@@ -405,8 +425,93 @@ tr.result th, tr.result td { font-weight: 600; }
   font-size: 17px;
   font-weight: 600;
   padding: 0;
-  min-height: 24px;
+  min-height: 28px;
 }
+.name-input::placeholder { color: var(--tertiary); font-weight: 400; }
+
+.swipe {
+  position: relative;
+  margin: 0 16px 12px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--card);
+}
+.swipe.is-active { box-shadow: inset 3px 0 0 var(--blue); }
+.swipe-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  width: 264px;
+}
+.swipe-actions button {
+  width: 88px;
+  border: 0;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.15;
+  padding: 8px;
+  background: #8e8e93;
+}
+.swipe-actions button:nth-child(2) { background: var(--blue); }
+.swipe-actions .swipe-delete { background: var(--red); }
+.swipe-front {
+  position: relative;
+  background: var(--card);
+  transform: translateX(0);
+  transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+}
+.swipe.is-open .swipe-front { transform: translateX(-264px); }
+.obj-main {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "title cf" "price cf";
+  gap: 2px 12px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 12px 16px;
+  min-height: 64px;
+}
+.obj-title { grid-area: title; font-size: 17px; font-weight: 600; }
+.obj-price { grid-area: price; color: var(--secondary); font-size: 13px; }
+.obj-cf { grid-area: cf; align-self: center; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.obj-rename, .edit-actions { display: none; }
+.obj-rename { padding: 10px 16px 0; }
+.swipe.is-editing .obj-rename .name-input,
+.swipe.is-renaming .obj-rename .name-input {
+  background: var(--fill);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-weight: 600;
+}
+.swipe.is-renaming .obj-rename,
+.swipe.is-editing .obj-rename,
+.swipe.is-renaming .obj-title,
+.swipe.is-editing .obj-title { display: block; }
+.swipe.is-renaming .obj-title,
+.swipe.is-editing .obj-title { display: none; }
+.swipe.is-editing .obj-main,
+.swipe.is-renaming .obj-main {
+  grid-template-areas: "price cf";
+  padding-top: 8px;
+}
+.edit-actions {
+  border-top: 0.5px solid var(--sep);
+}
+.swipe.is-editing .edit-actions { display: flex; }
+.edit-actions button {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--blue);
+  font-size: 15px;
+}
+.edit-actions button.danger { color: var(--red); }
 .object-sub { display: block; margin-top: 2px; color: var(--secondary); font-size: 13px; }
 .stack { align-items: flex-start; flex-direction: column; gap: 0; }
 .is-active { box-shadow: inset 3px 0 0 var(--blue); }

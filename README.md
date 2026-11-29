@@ -4,7 +4,7 @@ Immobilienrechner als App fürs iPhone. Kaufpreis, Miete, Nebenkosten, Finanzier
 
 Die Seite liegt unter [https://janik2107.github.io/cashflow/](https://janik2107.github.io/cashflow/). Pfade sind relativ, damit sie im Unterordner `/cashflow/` funktioniert. Zum Home-Bildschirm: in Safari Teilen, dann „Zum Home-Bildschirm“. Danach läuft sie auch offline.
 
-Version `cf-v3` steht klein oben rechts. Bei jeder Änderung `const VERSION` in `app.js` und `sw.js` gemeinsam hochzählen, sonst behält das Gerät den alten Stand im Cache.
+Version `cf-v4` steht klein oben rechts. Bei jeder Änderung `const VERSION` in `app.js` und `sw.js` gemeinsam hochzählen, sonst behält das Gerät den alten Stand im Cache.
 
 ## Bedienung
 
@@ -18,7 +18,8 @@ Unter **Objekte** liegen mehrere Rechnungen auf dem Gerät: neu, umbenennen, dup
 - **Darlehen** = Kaufpreis + Garage + Nebenkosten − Eigenkapital. Standard: Eigenkapital = Nebenkosten, das Darlehen entspricht dem Kaufpreis. Küche und Renovierung zählen nicht ins Darlehen, sie gelten als bar bezahlt.
 - **Kreditrate** = Darlehen × (Sollzins + anfängliche Tilgung) ÷ 12. Der Zins eines Monats ist Restschuld × Sollzins ÷ 12.
 - **AfA-Basis** = Gebäudeanteil von (Kaufpreis + Garage + Nebenkosten). Grundstücksanteil je Art: ETW 8 %, MFH 18 %, EFH 28 %, DHH 20 %, RHH 15 %. Satz nach Baujahr: vor 1925 → 2,5 %, 1925–2022 → 2 %, ab 2023 → 3 %. Diesen Satz kannst du überschreiben, zum Beispiel 4 % nach Gutachten. Eine spätere Änderung des Baujahrs lässt den eigenen Satz stehen, bis du „Satz aus dem Baujahr“ wieder einschaltest. Optional 5 % degressiv im ersten Jahr, nur bei Baujahr 2023–2029; das ersetzt den linearen Satz nur für dieses Jahr, der lineare Satz bleibt gespeichert. Küche extra, linear über 10 Jahre.
-- **Gewinn vor Steuern** = Miete − Zinsen − AfA − abzugsfähige Kosten. **Gewinn nach Steuern** = Gewinn vor Steuern − Steuer (bei Verlust plus Erstattung). Die Tilgung ist darin nicht enthalten. Der Cashflow netto zieht zusätzlich die Tilgung und die Rücklagen ab.
+- **Steuerlicher Gewinn** = Miete − Zinsen − AfA − abzugsfähige Kosten. **Steuerlicher Gewinn nach Steuern** = dieser Gewinn minus Steuer (bei Verlust plus Erstattung). Mehr AfA senkt ihn und damit die Steuer. Die Tilgung steckt hier nicht drin.
+- **Cashflow nach Steuern (netto)** = Miete − nicht umlagefähige Kosten − Kreditrate − Steuer − Rücklagen. Weil die Steuer sinkt, steigt dieser Cashflow, wenn du mehr abschreibst.
 - **Renovierung:** Standard ist Erhaltungsaufwand im ersten Jahr (sofort abziehbar, und als Ausgabe in der Jahresbetrachtung). Über 15 % des Gebäudeanteils weist die App darauf hin, dass das Finanzamt den Betrag in den ersten drei Jahren oft als anschaffungsnahe Herstellungskosten zur AfA schlägt. Dafür gibt es den Schalter „Zur AfA“.
 - **Bruttomietrendite** = Jahresmiete ÷ Gesamtkosten.
 - **Nettomietrendite** = (Jahresmiete − nicht umlagefähige Kosten − Instandhaltung − Mietausfall) ÷ Gesamtkosten. Zins und Tilgung sind nicht enthalten.
@@ -70,4 +71,4 @@ node tests/calc.test.js
 python3 -m http.server 8080
 ```
 
-Für den Unterpfad wie auf GitHub Pages den Ordner als `cashflow` unter einen anderen Webroot legen und `http://localhost:8080/cashflow/` öffnen. Service Worker und Manifest nutzen relative Pfade, der Cache heißt `cf-v3`.
+Für den Unterpfad wie auf GitHub Pages den Ordner als `cashflow` unter einen anderen Webroot legen und `http://localhost:8080/cashflow/` öffnen. Service Worker und Manifest nutzen relative Pfade, der Cache heißt `cf-v4`.

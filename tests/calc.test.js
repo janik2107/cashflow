@@ -215,6 +215,25 @@ assert.strictEqual(migrated.objects[0].inputs.extraKnob, 5);
 assert.strictEqual(migrated.objects[0].inputs.coldRent, 1300);
 assert.strictEqual(migrated.objects[0].name, 'X');
 
+const named = calc.migrateStore({
+  objects: [
+    { id: 'a', name: 'X', inputs: { purchasePrice: 1, extraKnob: 5 } },
+    { id: 'b', inputs: { purchasePrice: 9 } },
+    { id: 'c', name: '   ' },
+    { id: 'd', name: 'Objekt 1', inputs: { coldRent: 50 } },
+  ],
+});
+assert.strictEqual(named.objects[0].name, 'X');
+assert.strictEqual(named.objects[0].inputs.purchasePrice, 1);
+assert.strictEqual(named.objects[0].inputs.extraKnob, 5);
+assert.strictEqual(named.objects[0].inputs.coldRent, 1300);
+assert.strictEqual(named.objects[1].name, 'Objekt 2');
+assert.strictEqual(named.objects[1].inputs.purchasePrice, 9);
+assert.strictEqual(named.objects[2].name, 'Objekt 3');
+assert.strictEqual(named.objects[3].name, 'Objekt 1');
+assert.strictEqual(named.objects[3].inputs.coldRent, 50);
+assert.strictEqual(calc.nextObjectName(['Objekt 1', 'Objekt 2']), 'Objekt 3');
+
 const empty = calc.migrateStore(null);
 assert.strictEqual(empty.schemaVersion, 1);
 assert.deepStrictEqual(empty.objects, []);
@@ -224,8 +243,8 @@ const root = path.join(__dirname, '..');
 const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
 const swJs = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-assert.match(appJs, /const VERSION = 'cf-v3'/);
-assert.match(swJs, /const VERSION = 'cf-v3'/);
+assert.match(appJs, /const VERSION = 'cf-v4'/);
+assert.match(swJs, /const VERSION = 'cf-v4'/);
 assert.doesNotMatch(html, /(?:src|href)=["']\//);
 assert.match(html, /maximum-scale=1/);
 assert.match(html, /user-scalable=no/);

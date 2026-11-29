@@ -435,16 +435,39 @@
    * geschrieben hat, bleiben stehen. Nichts wird gelöscht oder auf
    * Werkseinstellung zurückgesetzt.
    */
+  function nextObjectName(names) {
+    const used = {};
+    (names || []).forEach(function (name) {
+      const match = /^Objekt (\d+)$/.exec(String(name || '').trim());
+      if (match) used[match[1]] = true;
+    });
+    let n = 1;
+    while (used[String(n)]) n += 1;
+    return 'Objekt ' + n;
+  }
+
   function migrateStore(raw) {
     const data = raw && typeof raw === 'object' ? raw : {};
     const incoming = Array.isArray(data.objects) ? data.objects : [];
+    const reserved = [];
+    incoming.forEach(function (obj) {
+      const src = obj && typeof obj === 'object' ? obj : {};
+      const name = typeof src.name === 'string' ? src.name.trim() : '';
+      if (name) reserved.push(name);
+    });
+    const taken = reserved.slice();
     const objects = incoming.map(function (obj) {
       const src = obj && typeof obj === 'object' ? obj : {};
       const inputsSrc = src.inputs && typeof src.inputs === 'object' ? src.inputs : {};
       const inputs = Object.assign(defaultInputs(), inputsSrc);
+      let name = typeof src.name === 'string' ? src.name.trim() : '';
+      if (!name) {
+        name = nextObjectName(taken);
+        taken.push(name);
+      }
       return Object.assign({}, src, {
         id: typeof src.id === 'string' && src.id ? src.id : makeId(),
-        name: typeof src.name === 'string' && src.name.trim() ? src.name : 'Mein Objekt',
+        name: name,
         inputs: inputs,
         updatedAt: typeof src.updatedAt === 'string' ? src.updatedAt : new Date().toISOString(),
       });
@@ -470,6 +493,7 @@
     parseNumber: parseNumber,
     calculate: calculate,
     migrateStore: migrateStore,
+    nextObjectName: nextObjectName,
     makeId: makeId,
     afaLinear: afaLinear,
     cents: cents,

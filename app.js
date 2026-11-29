@@ -1,5 +1,5 @@
 /* VERSION bei jeder Änderung gemeinsam mit sw.js hochzählen. */
-const VERSION = 'cf-v3';
+const VERSION = 'cf-v4';
 
 (function () {
   'use strict';
@@ -38,6 +38,7 @@ const VERSION = 'cf-v3';
   let lastResult = null;
   let lastNetText = '';
   let stepAnim = '';
+  let listEditing = false;
 
   function escapeHtml(value) {
     return String(value == null ? '' : value)
@@ -85,16 +86,17 @@ const VERSION = 'cf-v3';
   }
 
   function createObject(name) {
+    const existing = store && Array.isArray(store.objects) ? store.objects.map((obj) => obj.name) : [];
     return {
       id: calc.makeId(),
-      name: name || 'Neues Objekt',
+      name: name || calc.nextObjectName(existing),
       updatedAt: new Date().toISOString(),
       inputs: calc.defaultInputs(),
     };
   }
 
   function freshStore() {
-    const obj = createObject('Beispiel');
+    const obj = createObject('Objekt 1');
     return {
       schemaVersion: calc.SCHEMA_VERSION,
       activeId: obj.id,
@@ -421,10 +423,11 @@ const VERSION = 'cf-v3';
     const live = lastNetText !== '' && lastNetText !== net ? ' is-live' : '';
     lastNetText = net;
     return `<section class="hero">
-      <p class="hero-kicker">Cashflow netto</p>
+      <p class="hero-kicker">Cashflow nach Steuern (netto)</p>
       <p class="hero-value${live} ${moneyClass(result.cfNetMonthly)}">${net}</p>
       <p class="hero-sub">im Monat · ${formatEuro(result.cfNetAnnual)} im Jahr</p>
     </section>
+    <p class="section-foot">Mehr AfA senkt den steuerlichen Gewinn und damit die Steuer. Dadurch steigt dieser Cashflow.</p>
     <div class="metrics">
       <article class="metric"><span>Cashflow brutto</span><b class="${moneyClass(result.cfGrossMonthly)}">${formatEuro(result.cfGrossMonthly)}</b></article>
       <article class="metric"><span>Mietrendite netto</span><b>${formatPercent(result.netYield)}</b></article>
@@ -440,19 +443,19 @@ const VERSION = 'cf-v3';
     const taxMonthly = -result.taxYear / 12;
     const taxYearly = -result.taxYear;
     return `<section class="hero">
-      <p class="hero-kicker">Gewinn nach Steuern</p>
+      <p class="hero-kicker">Steuerlicher Gewinn nach Steuern</p>
       <p class="hero-value ${moneyClass(result.profitAfterTaxMonthly)}">${formatEuro(result.profitAfterTaxMonthly)}</p>
       <p class="hero-sub">im Monat · ${formatEuro(result.profitAfterTaxYear)} im Jahr</p>
     </section>
     <div class="group table-scroll"><table>
       <thead><tr><th></th><th>Monat</th><th>Jahr</th></tr></thead>
       <tbody>
-        <tr><th>Gewinn vor Steuern</th><td class="${moneyClass(result.profitBeforeTaxMonthly)}">${formatEuro(result.profitBeforeTaxMonthly)}</td><td class="${moneyClass(result.profitBeforeTaxYear)}">${formatEuro(result.profitBeforeTaxYear)}</td></tr>
+        <tr><th>Steuerlicher Gewinn</th><td class="${moneyClass(result.profitBeforeTaxMonthly)}">${formatEuro(result.profitBeforeTaxMonthly)}</td><td class="${moneyClass(result.profitBeforeTaxYear)}">${formatEuro(result.profitBeforeTaxYear)}</td></tr>
         <tr><th>${taxLabel}</th><td class="${moneyClass(taxMonthly)}">${formatEuro(taxMonthly)}</td><td class="${moneyClass(taxYearly)}">${formatEuro(taxYearly)}</td></tr>
-        <tr class="result"><th>Gewinn nach Steuern</th><td class="${moneyClass(result.profitAfterTaxMonthly)}">${formatEuro(result.profitAfterTaxMonthly)}</td><td class="${moneyClass(result.profitAfterTaxYear)}">${formatEuro(result.profitAfterTaxYear)}</td></tr>
+        <tr class="result"><th>Steuerlicher Gewinn nach Steuern</th><td class="${moneyClass(result.profitAfterTaxMonthly)}">${formatEuro(result.profitAfterTaxMonthly)}</td><td class="${moneyClass(result.profitAfterTaxYear)}">${formatEuro(result.profitAfterTaxYear)}</td></tr>
       </tbody>
     </table></div>
-    <p class="section-foot">Gewinn vor Steuern ist Miete minus Zinsen, AfA und abzugsfähige Kosten. Die Steuer ist davon dein Grenzsteuersatz; bei einem Verlust steht die Erstattung als Plus. Gewinn nach Steuern ist das, was danach übrig bleibt. Die Tilgung zählt hier nicht mit, sie baut Vermögen auf. Der Cashflow netto ist das Geld auf dem Konto: dort geht die ganze Kreditrate ab, dazu die Rücklagen.</p>`;
+    <p class="section-foot">Der steuerliche Gewinn ist Miete minus Zinsen, AfA und abzugsfähige Kosten. Mehr AfA macht ihn kleiner, die Steuer sinkt. Übrig bleibt der steuerliche Gewinn nach Steuern. Die Tilgung zählt hier nicht mit. Dein Geld auf dem Konto ist der Cashflow nach Steuern: da geht die ganze Kreditrate ab, und die gesparte Steuer erhöht ihn.</p>`;
   }
 
   function row(label, monthly, annual, kind) {
@@ -518,9 +521,9 @@ const VERSION = 'cf-v3';
           <tr><th>− AfA Gebäude</th><td>${formatEuro(result.afaBuildingYear)}</td></tr>
           <tr><th>− AfA Küche</th><td>${formatEuro(result.afaKitchenYear)}</td></tr>
           <tr><th>− Abzugsfähige Kosten</th><td>${formatEuro(result.deductibleAnnual)}</td></tr>
-          <tr class="result"><th>= Gewinn vor Steuern</th><td class="${moneyClass(result.taxableProfitYear)}">${formatEuro(result.taxableProfitYear)}</td></tr>
+          <tr class="result"><th>= Steuerlicher Gewinn</th><td class="${moneyClass(result.taxableProfitYear)}">${formatEuro(result.taxableProfitYear)}</td></tr>
           <tr><th>${result.taxYear >= 0 ? '− Steuer' : '+ Steuererstattung'}</th><td class="${moneyClass(-result.taxYear)}">${formatEuro(Math.abs(result.taxYear))}</td></tr>
-          <tr class="result"><th>= Gewinn nach Steuern</th><td class="${moneyClass(result.profitAfterTaxYear)}">${formatEuro(result.profitAfterTaxYear)}</td></tr>
+          <tr class="result"><th>= Steuerlicher Gewinn nach Steuern</th><td class="${moneyClass(result.profitAfterTaxYear)}">${formatEuro(result.profitAfterTaxYear)}</td></tr>
           <tr><th>davon im Monat</th><td class="${moneyClass(result.profitAfterTaxMonthly)}">${formatEuro(result.profitAfterTaxMonthly)}</td></tr>
         </tbody>
       </table></div>
@@ -580,19 +583,37 @@ const VERSION = 'cf-v3';
     return 'Unten im Tab Ergebnis stehen Cashflow, Rendite und die Aufstellung.';
   }
 
+  function nameField() {
+    const obj = activeObject();
+    return `<div class="group name-group"><label class="cell stack"><span class="cell-label">Name</span><input class="name-input" data-rename="${escapeHtml(obj.id)}" maxlength="60" placeholder="z. B. ETW Innenstadt" autocomplete="off" autocapitalize="sentences" value="${escapeHtml(obj.name)}" aria-label="Name des Objekts"></label></div>`;
+  }
+
   function listHTML() {
+    const editing = listEditing ? ' is-editing' : '';
     const cards = store.objects.map((obj) => {
       const result = calc.calculate(obj.inputs);
       const active = obj.id === store.activeId ? ' is-active' : '';
-      return `<div class="group" style="margin-bottom:12px">
-        <div class="cell stack${active}">
-          <input class="name-input" data-rename="${escapeHtml(obj.id)}" maxlength="60" autocomplete="off" value="${escapeHtml(obj.name)}" aria-label="Name">
-          <span class="object-sub">Brutto <strong class="${moneyClass(result.cfGrossMonthly)}">${formatEuro(result.cfGrossMonthly)}</strong> im Monat</span>
+      const id = escapeHtml(obj.id);
+      return `<div class="swipe${active}${editing}" data-id="${id}">
+        <div class="swipe-actions">
+          <button type="button" data-action="start-rename" data-id="${id}">Umbenennen</button>
+          <button type="button" data-action="duplicate" data-id="${id}">Duplizieren</button>
+          <button type="button" class="swipe-delete" data-action="ask-delete" data-id="${id}">Löschen</button>
         </div>
-        <div class="cell actions">
-          <button type="button" data-action="activate" data-id="${escapeHtml(obj.id)}">Öffnen</button>
-          <button type="button" data-action="duplicate" data-id="${escapeHtml(obj.id)}">Duplizieren</button>
-          <button type="button" class="danger" data-action="ask-delete" data-id="${escapeHtml(obj.id)}">Löschen</button>
+        <div class="swipe-front">
+          <label class="obj-rename">
+            <input class="name-input" data-rename="${id}" maxlength="60" placeholder="z. B. ETW Innenstadt" autocomplete="off" autocapitalize="sentences" value="${escapeHtml(obj.name)}" aria-label="Name">
+          </label>
+          <button type="button" class="obj-main" data-action="activate" data-id="${id}">
+            <span class="obj-title">${escapeHtml(obj.name)}</span>
+            <span class="obj-price">Kaufpreis ${formatEuro(result.purchasePrice)}</span>
+            <span class="obj-cf ${moneyClass(result.cfNetMonthly)}">${formatEuro(result.cfNetMonthly)}</span>
+          </button>
+          <div class="edit-actions">
+            <button type="button" data-action="start-rename" data-id="${id}">Umbenennen</button>
+            <button type="button" data-action="duplicate" data-id="${id}">Duplizieren</button>
+            <button type="button" class="danger" data-action="ask-delete" data-id="${id}">Löschen</button>
+          </div>
         </div>
       </div>`;
     }).join('');
@@ -600,13 +621,13 @@ const VERSION = 'cf-v3';
       ? '<div class="group warn-group"><p class="cell">Die gespeicherten Daten ließen sich nicht lesen. Es wird nichts überschrieben.</p></div>'
       : '';
     return `${banner}
-      <p class="section-foot" style="margin-top:8px">Alles bleibt auf diesem Gerät. Kein Konto, keine Adresse, die irgendwohin geht.</p>
+      <p class="section-foot" style="margin-top:8px">Tippe ein Objekt an, um es zu rechnen. Nach links wischen zeigt Umbenennen, Duplizieren und Löschen. Oder oben auf Bearbeiten.</p>
       ${cards}
       <button type="button" class="add-row" data-action="create">Neues Objekt</button>`;
   }
 
   function rechnerHTML() {
-    return `${modeSwitch()}${store.ui.mode === 'advanced' ? formHTML() : simpleHTML()}`;
+    return `${nameField()}${modeSwitch()}${store.ui.mode === 'advanced' ? formHTML() : simpleHTML()}`;
   }
 
   function ergebnisHTML() {
@@ -707,14 +728,14 @@ const VERSION = 'cf-v3';
     document.getElementById('app').innerHTML = `
       <header id="nav" class="nav">
         <div class="nav-row">
-          <span class="nav-side left"><button type="button" class="nav-create" data-action="create" aria-label="Neues Objekt">+</button></span>
+          <span class="nav-side left"><button type="button" class="nav-text" data-action="toggle-edit">Bearbeiten</button></span>
           <h1 class="inline-title" data-out="inlineTitle"></h1>
-          <span class="nav-side"><span class="version">${escapeHtml(VERSION)}</span></span>
+          <span class="nav-side"><span class="version">${escapeHtml(VERSION)}</span><button type="button" class="nav-create" data-action="create" aria-label="Neues Objekt">+</button></span>
         </div>
       </header>
       <main id="scroll">
         <h1 class="large-title" id="largeTitle" data-out="largeTitle"></h1>
-        <p class="large-sub" data-out="objectLine"></p>
+        <button type="button" class="large-sub object-jump" data-action="tab" data-value="objekte" data-out="objectLine"></button>
         <div id="view"></div>
       </main>
       <nav class="tabbar" aria-label="Bereiche">${tabBar()}</nav>
@@ -754,6 +775,8 @@ const VERSION = 'cf-v3';
       if (button.dataset.value === tab) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     });
+    const editBtn = document.querySelector('[data-action="toggle-edit"]');
+    if (editBtn) editBtn.textContent = listEditing ? 'Fertig' : 'Bearbeiten';
     const scroll = document.getElementById('scroll');
     if (scroll) scroll.scrollTop = 0;
     stepAnim = '';
@@ -862,10 +885,35 @@ const VERSION = 'cf-v3';
       return;
     }
     if (action === 'activate') {
+      const row = button.closest('.swipe');
+      if (row && row.classList.contains('is-open')) {
+        row.classList.remove('is-open');
+        const front = row.querySelector('.swipe-front');
+        if (front) front.style.transform = '';
+        return;
+      }
       store.activeId = button.dataset.id;
       store.ui.tab = 'rechner';
+      listEditing = false;
       save();
       renderView();
+      return;
+    }
+    if (action === 'toggle-edit') {
+      listEditing = !listEditing;
+      store.ui.tab = 'objekte';
+      renderView();
+      return;
+    }
+    if (action === 'start-rename') {
+      const row = button.closest('.swipe');
+      if (!row) return;
+      row.classList.add('is-renaming');
+      row.classList.remove('is-open');
+      const front = row.querySelector('.swipe-front');
+      if (front) front.style.transform = '';
+      const input = row.querySelector('[data-rename]');
+      if (input) input.focus();
       return;
     }
     if (action === 'duplicate') {
@@ -907,6 +955,58 @@ const VERSION = 'cf-v3';
     }
   }
 
+  function bindSwipe() {
+    let gesture = null;
+    document.body.addEventListener('touchstart', (event) => {
+      const row = event.target.closest('.swipe');
+      if (!row || event.touches.length !== 1) {
+        gesture = null;
+        return;
+      }
+      gesture = {
+        row: row,
+        x: event.touches[0].clientX,
+        y: event.touches[0].clientY,
+        axis: '',
+        dx: 0,
+      };
+    }, { passive: true });
+    document.body.addEventListener('touchmove', (event) => {
+      if (!gesture || !gesture.row) return;
+      const dx = event.touches[0].clientX - gesture.x;
+      const dy = event.touches[0].clientY - gesture.y;
+      if (!gesture.axis) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        gesture.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      }
+      if (gesture.axis !== 'x') return;
+      event.preventDefault();
+      gesture.dx = dx;
+      const base = gesture.row.classList.contains('is-open') ? -264 : 0;
+      const next = Math.min(0, Math.max(-264, base + dx));
+      const front = gesture.row.querySelector('.swipe-front');
+      if (front) front.style.transform = 'translateX(' + next + 'px)';
+    }, { passive: false });
+    document.body.addEventListener('touchend', () => {
+      if (!gesture || !gesture.row) {
+        gesture = null;
+        return;
+      }
+      const row = gesture.row;
+      const front = row.querySelector('.swipe-front');
+      if (gesture.axis === 'x' && gesture.dx < -48) {
+        document.querySelectorAll('.swipe.is-open').forEach((item) => {
+          if (item !== row) item.classList.remove('is-open');
+        });
+        row.classList.add('is-open');
+      } else if (gesture.axis === 'x' && gesture.dx > 36) {
+        row.classList.remove('is-open');
+      }
+      if (front) front.style.transform = '';
+      gesture = null;
+    });
+  }
+
   function boot() {
     load();
     renderShell();
@@ -914,12 +1014,14 @@ const VERSION = 'cf-v3';
     document.body.addEventListener('input', onInput);
     document.body.addEventListener('change', onInput);
     document.body.addEventListener('click', onClick);
+    bindSwipe();
     document.body.addEventListener('focusout', (event) => {
       const rename = event.target.closest && event.target.closest('[data-rename]');
       if (!rename) return;
       const obj = store.objects.find((item) => item.id === rename.dataset.rename);
       if (obj && !String(obj.name).trim()) {
-        obj.name = 'Mein Objekt';
+        const others = store.objects.filter((item) => item.id !== obj.id).map((item) => item.name);
+        obj.name = calc.nextObjectName(others);
         rename.value = obj.name;
         save();
         paint();
