@@ -8,7 +8,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const SCHEMA_VERSION = 1;
+  const SCHEMA_VERSION = 2;
 
   /** Grunderwerbsteuer 2026, Satz des Landes in dem das Grundstück liegt. */
   const STATES = [
@@ -59,6 +59,7 @@
       interestRate: 4,
       initialRepayment: 2,
       fixedYears: 10,
+      interestOnlyMonths: 0,
       operatingMonthly: 0,
       maintenanceMode: 'sqm',
       maintenancePerSqmYear: 6,
@@ -170,6 +171,24 @@
     };
   }
 
+  /** Erst nur Zins, danach die normale Annuität. Die Restschuld sinkt erst nach der tilgungsfreien Zeit. */
+  function scheduleWithGrace(loan, annualRate, annuityPayment, graceMonths, totalMonths) {
+    const total = Math.max(0, Math.round(totalMonths));
+    const grace = Math.min(Math.max(0, Math.round(graceMonths)), total);
+    if (loan <= 0 || total === 0) {
+      return { balance: Math.max(0, loan), interestSum: 0, principalSum: 0, firstInterest: 0, firstPrincipal: 0 };
+    }
+    const monthlyInterest = loan * (annualRate / 12);
+    const amort = amortize(loan, annualRate, annuityPayment, total - grace);
+    return {
+      balance: amort.balance,
+      interestSum: grace * monthlyInterest + amort.interestSum,
+      principalSum: amort.principalSum,
+      firstInterest: grace > 0 ? monthlyInterest : amort.firstInterest,
+      firstPrincipal: grace > 0 ? 0 : amort.firstPrincipal,
+    };
+  }
+
   function calculate(raw, options) {
     const opts = options || {};
     const defaults = defaultInputs();
@@ -211,15 +230,18 @@
     const interestRate = clamp(num(inputs.interestRate), 0, 100) / 100;
     const initialRepayment = clamp(num(inputs.initialRepayment), 0, 100) / 100;
     const fixedYears = clamp(num(inputs.fixedYears), 0, 50);
+    const interestOnlyMonths = Math.min(600, Math.max(0, Math.round(num(inputs.interestOnlyMonths))));
     const monthlyPayment = loan > 0 ? cents(loan * (interestRate + initialRepayment) / 12) : 0;
     const annualPayment = cents(monthlyPayment * 12);
+    const interestOnlyPayment = loan > 0 ? loan * interestRate / 12 : 0;
 
-    const horizon = Math.max(12, Math.round(fixedYears * 12));
-    const schedule = amortize(loan, interestRate, monthlyPayment, horizon);
-    const firstYear = amortize(loan, interestRate, monthlyPayment, 12);
-    const interestYear = firstYear.interestSum;
-    const principalYear = firstYear.principalSum;
-    const remainingDebt = fixedYears > 0 ? schedule.balance : loan;
+    const fixedMonths = Math.max(0, Math.round(fixedYears * 12));
+    const yearOne = scheduleWithGrace(loan, interestRate, monthlyPayment, interestOnlyMonths, 12);
+    const untilFix = scheduleWithGrace(loan, interestRate, monthlyPayment, interestOnlyMonths, fixedMonths);
+    const annuityYear = amortize(loan, interestRate, monthlyPayment, 12);
+    const interestYear = yearOne.interestSum;
+    const principalYear = yearOne.principalSum;
+    const remainingDebt = fixedYears > 0 ? untilFix.balance : loan;
 
     if (loan > 0 && monthlyPayment + 0.001 < loan * interestRate / 12) {
       warnings.push('Die Rate deckt die Zinsen nicht. Die Restschuld wächst.');
@@ -290,13 +312,18 @@
     const profitAfterTaxMonthly = profitAfterTaxYear / 12;
 
     const runningDeductible = operatingAnnual;
-    const runningProfit = rentAnnual - interestYear - afaBuildingYear - afaKitchenYear - runningDeductible;
+    const normalInterestYear = annuityYear.interestSum;
+    const runningProfit = rentAnnual - normalInterestYear - afaBuildingYear - afaKitchenYear - runningDeductible;
     const runningTax = runningProfit * taxRate;
 
     const cfGrossMonthly = rentMonthly - operatingMonthly - monthlyPayment;
     const cfGrossAnnual = cfGrossMonthly * 12;
     const cfNetMonthly = cfGrossMonthly - runningTax / 12 - maintenanceMonthly - vacancyMonthly;
     const cfNetAnnual = cfNetMonthly * 12;
+    const graceProfitMonthly = rentMonthly - interestOnlyPayment - (afaBuildingYear + afaKitchenYear) / 12 - operatingMonthly;
+    const graceTaxMonthly = graceProfitMonthly * taxRate;
+    const cfGrossDuring = rentMonthly - operatingMonthly - interestOnlyPayment;
+    const cfNetDuring = cfGrossDuring - graceTaxMonthly - maintenanceMonthly - vacancyMonthly;
     const renovationTaxShield = renovationMode === 'expense' ? renovation * taxRate : 0;
     const cfYear1Annual = renovationMode === 'expense'
       ? cfNetAnnual - renovation + renovationTaxShield
@@ -341,8 +368,16 @@
       annualPayment: annualPayment,
       interestYear: interestYear,
       principalYear: principalYear,
-      interestFirstMonth: firstYear.firstInterest,
-      principalFirstMonth: firstYear.firstPrincipal,
+      interestFirstMonth: yearOne.firstInterest,
+      principalFirstMonth: yearOne.firstPrincipal,
+      interestOnlyMonths: interestOnlyMonths,
+      interestOnlyPayment: interestOnlyPayment,
+      cfGrossDuring: cfGrossDuring,
+      cfNetDuring: cfNetDuring,
+      cfGrossAfter: cfGrossMonthly,
+      cfNetAfter: cfNetMonthly,
+      graceProfitMonthly: graceProfitMonthly,
+      graceTaxMonthly: graceTaxMonthly,
       remainingDebt: remainingDebt,
       landShare: landShare,
       buildingShare: buildingShare,

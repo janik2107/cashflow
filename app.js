@@ -1,5 +1,5 @@
 /* VERSION bei jeder Änderung gemeinsam mit sw.js hochzählen. */
-const VERSION = 'cf-v4';
+const VERSION = 'cf-v5';
 
 (function () {
   'use strict';
@@ -360,10 +360,11 @@ const VERSION = 'cf-v4';
         ${equityCells()}
         ${cellPercent('interestRate', 'Sollzins')}
         ${cellPercent('initialRepayment', 'Anfängliche Tilgung')}
+        ${cellInput('interestOnlyMonths', 'Tilgungsfreie Monate', 'numeric', 'Monate')}
         ${cellInput('fixedYears', 'Zinsbindung', 'numeric', 'Jahre')}
       </div>
       <p class="section-foot" data-out="financeLine"></p>
-      <p class="section-foot">Das Darlehen ist Kaufpreis plus Garage plus Nebenkosten, abzüglich Eigenkapital. Küche und Renovierung bleiben außen vor und gelten als bar bezahlt. Einen Anschlusszins nach der Bindung raten wir nicht.</p>
+      <p class="section-foot">Das Darlehen ist Kaufpreis plus Garage plus Nebenkosten, abzüglich Eigenkapital. Küche und Renovierung bleiben außen vor und gelten als bar bezahlt. Einen Anschlusszins nach der Bindung raten wir nicht. Steht bei den tilgungsfreien Monaten eine Zahl über 0, zahlst du so lange nur Zinsen. Die Restschuld bleibt in der Zeit gleich, danach startet die normale Rate.</p>
 
       <h2 class="section-label">Laufende Kosten</h2>
       <div class="group">${cellInput('operatingMonthly', 'Nicht umlagefähig')}</div>
@@ -422,12 +423,16 @@ const VERSION = 'cf-v4';
     const net = formatEuro(result.cfNetMonthly);
     const live = lastNetText !== '' && lastNetText !== net ? ' is-live' : '';
     lastNetText = net;
+    const phaseNote = result.interestOnlyMonths > 0
+      ? 'danach, im normalen Betrieb · ' + formatEuro(result.cfNetAnnual) + ' im Jahr'
+      : 'im Monat · ' + formatEuro(result.cfNetAnnual) + ' im Jahr';
     return `<section class="hero">
       <p class="hero-kicker">Cashflow nach Steuern (netto)</p>
       <p class="hero-value${live} ${moneyClass(result.cfNetMonthly)}">${net}</p>
-      <p class="hero-sub">im Monat · ${formatEuro(result.cfNetAnnual)} im Jahr</p>
+      <p class="hero-sub">${phaseNote}</p>
     </section>
     <p class="section-foot">Mehr AfA senkt den steuerlichen Gewinn und damit die Steuer. Dadurch steigt dieser Cashflow.</p>
+    ${graceBlock(result)}
     <div class="metrics">
       <article class="metric"><span>Cashflow brutto</span><b class="${moneyClass(result.cfGrossMonthly)}">${formatEuro(result.cfGrossMonthly)}</b></article>
       <article class="metric"><span>Mietrendite netto</span><b>${formatPercent(result.netYield)}</b></article>
@@ -435,6 +440,23 @@ const VERSION = 'cf-v4';
       <article class="metric"><span>Eigenkapitalrendite</span><b class="${moneyClass(result.equityYield)}">${formatPercent(result.equityYield)}</b></article>
     </div>
     ${profitCard(result)}`;
+  }
+
+  function graceBlock(result) {
+    if (!result.interestOnlyMonths) return '';
+    const label = result.interestOnlyMonths === 1
+      ? '1 Monat tilgungsfrei'
+      : result.interestOnlyMonths + ' Monate tilgungsfrei';
+    return `<h2 class="section-label">${label}</h2>
+      <div class="group table-scroll"><table>
+        <thead><tr><th></th><th>Während</th><th>Danach</th></tr></thead>
+        <tbody>
+          <tr><th>Monatsrate</th><td>${formatEuro(result.interestOnlyPayment)}</td><td>${formatEuro(result.monthlyPayment)}</td></tr>
+          <tr><th>Cashflow vor Steuern</th><td class="${moneyClass(result.cfGrossDuring)}">${formatEuro(result.cfGrossDuring)}</td><td class="${moneyClass(result.cfGrossAfter)}">${formatEuro(result.cfGrossAfter)}</td></tr>
+          <tr class="result"><th>Cashflow nach Steuern</th><td class="${moneyClass(result.cfNetDuring)}">${formatEuro(result.cfNetDuring)}</td><td class="${moneyClass(result.cfNetAfter)}">${formatEuro(result.cfNetAfter)}</td></tr>
+        </tbody>
+      </table></div>
+      <p class="section-foot">Währenddessen zahlst du nur Zinsen, die Schuld bleibt gleich. Der Zins ist voll absetzbar. Danach läuft die normale Rate, der Cashflow ist dann derselbe wie ohne tilgungsfreie Monate.</p>`;
   }
 
   function profitCard(result) {
@@ -627,7 +649,7 @@ const VERSION = 'cf-v4';
   }
 
   function rechnerHTML() {
-    return `${nameField()}${modeSwitch()}${store.ui.mode === 'advanced' ? formHTML() : simpleHTML()}`;
+    return `${nameField()}${formHTML()}`;
   }
 
   function ergebnisHTML() {
@@ -697,7 +719,12 @@ const VERSION = 'cf-v4';
           : `Verwendet: ${formatInput(result.linearAfaPercent)} % linear, das sind ${formatEuro(result.afaBuildingYear)} AfA im Jahr.`;
         return `${suggest} ${used}`;
       },
-      financeLine: () => `Darlehen ${formatEuro(result.loan)}. Rate ${formatEuro(result.monthlyPayment)} im Monat. Restschuld nach ${formatInput(result.fixedYears)} Jahren ${formatEuro(result.remainingDebt)}.`,
+      financeLine: () => {
+        const grace = result.interestOnlyMonths > 0
+          ? ` Zuerst ${result.interestOnlyMonths} Monate nur ${formatEuro(result.interestOnlyPayment)} Zins, danach`
+          : '';
+        return `Darlehen ${formatEuro(result.loan)}.${grace} Rate ${formatEuro(result.monthlyPayment)} im Monat. Restschuld nach ${formatInput(result.fixedYears)} Jahren ${formatEuro(result.remainingDebt)}.`;
+      },
       hero: () => heroHTML(result),
       details: () => detailsHTML(result),
     };
@@ -877,7 +904,6 @@ const VERSION = 'cf-v4';
       const obj = createObject('Neues Objekt');
       store.objects.push(obj);
       store.activeId = obj.id;
-      store.ui.mode = 'simple';
       store.ui.step = 0;
       store.ui.tab = 'rechner';
       save();

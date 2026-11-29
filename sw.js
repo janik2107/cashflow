@@ -1,5 +1,5 @@
 /* VERSION bei jeder Änderung gemeinsam mit app.js hochzählen. */
-const VERSION = 'cf-v4';
+const VERSION = 'cf-v5';
 
 const ASSETS = [
   './',

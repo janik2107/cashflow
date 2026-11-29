@@ -235,7 +235,27 @@ assert.strictEqual(named.objects[3].inputs.coldRent, 50);
 assert.strictEqual(calc.nextObjectName(['Objekt 1', 'Objekt 2']), 'Objekt 3');
 
 const empty = calc.migrateStore(null);
-assert.strictEqual(empty.schemaVersion, 1);
+assert.strictEqual(empty.schemaVersion, 2);
+assert.strictEqual(migrated.objects[0].inputs.interestOnlyMonths, 0);
+
+/* Ohne tilgungsfreie Monate bleiben die bekannten Werte. */
+assert.strictEqual(base.interestOnlyMonths, 0);
+approx(base.cfNetMonthly, 2.86, 0.005, 'netto cashflow');
+approx(base.profitAfterTaxMonthly, 177.93, 0.005, 'gewinn nach steuern');
+
+const grace = calc.calculate(Object.assign(calc.defaultInputs(), { interestOnlyMonths: 12 }));
+assert.strictEqual(grace.interestOnlyMonths, 12);
+assert.strictEqual(grace.monthlyPayment, 1000);
+approx(grace.interestOnlyPayment, 200000 * 0.04 / 12, 0.001, 'zinsrate');
+approx(grace.principalYear, 0, 0.001, 'keine tilgung im ersten jahr');
+approx(grace.interestYear, 8000, 0.001, 'zins im tilgungsfreien jahr');
+approx(grace.cfNetAfter, base.cfNetMonthly, 0.001, 'danach wie bisher');
+approx(grace.cfGrossAfter, 300, 0.001, 'brutto danach');
+assert.ok(grace.cfNetDuring > grace.cfNetAfter);
+assert.ok(grace.cfGrossDuring > grace.cfGrossAfter);
+assert.ok(grace.remainingDebt > base.remainingDebt);
+assert.ok(grace.taxableProfitYear < base.taxableProfitYear);
+assert.strictEqual(grace.principalFirstMonth, 0);
 assert.deepStrictEqual(empty.objects, []);
 
 /* Versionskonstante und relative Pfade. */
@@ -243,8 +263,8 @@ const root = path.join(__dirname, '..');
 const appJs = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
 const swJs = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
-assert.match(appJs, /const VERSION = 'cf-v4'/);
-assert.match(swJs, /const VERSION = 'cf-v4'/);
+assert.match(appJs, /const VERSION = 'cf-v5'/);
+assert.match(swJs, /const VERSION = 'cf-v5'/);
 assert.doesNotMatch(html, /(?:src|href)=["']\//);
 assert.match(html, /maximum-scale=1/);
 assert.match(html, /user-scalable=no/);
